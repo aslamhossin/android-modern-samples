@@ -7,7 +7,7 @@ Runnable, CI-compiled Android and Jetpack Compose reference implementations back
 | Module | Maven Artifact & Version | Verdict | Key APIs Proven | Medium Article |
 | :--- | :--- | :--- | :--- | :--- |
 | [`:samples:androidx-web-compose`](samples/androidx-web-compose) | `androidx.web:web-compose:1.0.0-alpha02` | 🟡 Experiment | `retainWebContent`, `WebSurface`, `WebFeature`, `WebViewBridge`, `WebChromeClientBridge` | [*Goodbye AndroidView WebView: Inside Jetpack’s Official androidx.web-compose*](https://medium.com/@aslam.iit.ju41/7d80aaa76a14) |
-| [`:samples:androidx-biometric-compose`](samples/androidx-biometric-compose) | `androidx.biometric:biometric-compose:1.4.0` | 🟢 Ship Now | `rememberAuthenticationLauncher`, `AuthenticationRequest.biometricRequest`, `Strength.Class3` / `Class2`, `CustomFallbackSelected` | Upcoming (`Sun Dec 20 · 22:00 JST`) |
+| [`:samples:androidx-biometric-compose`](samples/androidx-biometric-compose) | `androidx.biometric:biometric-compose:1.4.0` | 🟢 Ship Now | `rememberAuthenticationLauncher`, `AuthenticationRequest.biometricRequest`, `Strength.Class3` / `Class2`, `CustomFallbackSelected` | [*Biometric Compose 1.4.0 Is Stable: Zero-Boilerplate Auth Tested on Android*](https://medium.com/@aslam.iit.ju41/eb6eec13c1a9) |
 
 ## Build & Verify All Modules
 
