@@ -1,6 +1,6 @@
 # Android Modern Samples
 
-Runnable, CI-compiled Android and Jetpack Compose reference implementations backing technical articles by [@aslam.iit.ju41](https://medium.com/@aslam.iit.ju41).
+Runnable, CI-compiled Android and Jetpack Compose reference implementations backing technical articles by **Aslam Hossin** — Senior Android Engineer at Rakuten (Tokyo) with 9+ years of Android/KMP experience, currently open to Senior Android, Mobile Platform & AI Workflow roles in Japan ([Medium](https://medium.com/@aslam.iit.ju41) · [LinkedIn](https://www.linkedin.com/in/aslamhossin/) · [Portfolio](https://aslamhossin.github.io)).
 
 ## Release Radar Index
 
