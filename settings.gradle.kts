@@ -23,3 +23,4 @@ dependencyResolutionManagement {
 rootProject.name = "android-modern-samples"
 include(":samples:androidx-web-compose")
 include(":samples:androidx-biometric-compose")
+include(":samples:androidx-adaptive-compose")
