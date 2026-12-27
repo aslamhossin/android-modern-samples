@@ -5,7 +5,11 @@ plugins {
 
 android {
     namespace = "dev.aslamhossin.samples.biometriccompose"
-    compileSdk = 36
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 1
+        }
+    }
 
     defaultConfig {
         applicationId = "dev.aslamhossin.samples.biometriccompose"

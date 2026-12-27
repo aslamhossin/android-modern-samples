@@ -31,4 +31,12 @@ jobs:
           :samples:androidx-biometric-compose:testDebugUnitTest
           :samples:androidx-adaptive-compose:assembleDebug
           :samples:androidx-adaptive-compose:testDebugUnitTest
+          :samples:okhttp-httpengine:assembleDebug
+          :samples:okhttp-httpengine:testDebugUnitTest
+          :samples:media3-ui-compose:assembleDebug
+          :samples:media3-ui-compose:testDebugUnitTest
+          :samples:androidx-core-pip:assembleDebug
+          :samples:androidx-core-pip:testDebugUnitTest
+          :samples:mlkit-genai-speech:assembleDebug
+          :samples:mlkit-genai-speech:testDebugUnitTest
           --no-daemon
