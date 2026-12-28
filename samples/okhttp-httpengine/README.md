@@ -9,6 +9,10 @@ Minimal OkHttp + Android platform `HttpEngine` sample showing `Config.setContext
 - `HttpEngineInterceptor.Builder().setOnIntercept(...)`
 - `HttpEngineInterceptor.Interception` (`chain`, `unsupportedReasons`, `useHttpEngine`)
 - All 14 `UnsupportedReason` `object` singletons (`internal` constructors)
+- `FallbackAuditInterceptor.rolloutSnapshot()` (per-call rollout counts vs multi-label `snapshot()` diagnostic reasons)
+
+## Article
+- [okhttp-httpengine alpha01: Catch Silent OkHttp Fallbacks (ProAndroidDev)](https://proandroiddev.com/okhttp-httpengine-alpha01-catch-silent-okhttp-fallbacks-23522ec813fc)
 
 ## Build & Test
 
