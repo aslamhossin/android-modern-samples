@@ -17,5 +17,9 @@ Runnable, CI-compiled Android and Jetpack Compose reference implementations back
 ## Build & Verify All Modules
 
 ```bash
-./gradlew :samples:androidx-web-compose:assembleDebug :samples:androidx-web-compose:testDebugUnitTest :samples:androidx-biometric-compose:assembleDebug :samples:androidx-biometric-compose:testDebugUnitTest :samples:androidx-adaptive-compose:assembleDebug :samples:androidx-adaptive-compose:testDebugUnitTest :samples:okhttp-httpengine:assembleDebug :samples:okhttp-httpengine:testDebugUnitTest :samples:media3-ui-compose:assembleDebug :samples:media3-ui-compose:testDebugUnitTest :samples:androidx-core-pip:assembleDebug :samples:androidx-core-pip:testDebugUnitTest :samples:mlkit-genai-speech:assembleDebug :samples:mlkit-genai-speech:testDebugUnitTest
+./gradlew :samples:androidx-web-compose:assembleDebug :samples:androidx-web-compose:testDebugUnitTest :samples:androidx-biometric-compose:assembleDebug :samples:androidx-biometric-compose:testDebugUnitTest :samples:androidx-adaptive-compose:assembleDebug :samples:androidx-adaptive-compose:testDebugUnitTest :samples:okhttp-httpengine:assembleDebug :samples:okhttp-httpengine:testDebugUnitTest :samples:media3-ui-compose:assembleDebug :samples:media3-ui-compose:testDebugUnitTest :samples:androidx-core-pip:assembleDebug :samples:androidx-core-pip:testDebugUnitTest :samples:mlkit-genai-speech:assembleDebug :samples:mlkit-genai-speech:testDebugUnitTest :samples:mlkit-genai-speech:lintDebug :samples:mlkit-agent-storage:test
 ```
+
+## Agent storage regression test
+
+[`:samples:mlkit-agent-storage`](samples/mlkit-agent-storage) runs JUnit 4 file-store tests for session ID collisions, concurrent access, and failed cleanup as part of the Gradle build and Android CI.

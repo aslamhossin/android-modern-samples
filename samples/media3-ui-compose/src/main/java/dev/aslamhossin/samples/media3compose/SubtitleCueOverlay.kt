@@ -32,6 +32,7 @@ import androidx.media3.ui.compose.state.rememberCuesState
 fun SubtitleCueOverlay(
     player: Player?,
     modifier: Modifier = Modifier,
+    bottomInset: androidx.compose.ui.unit.Dp = 32.dp,
 ) {
     val cuesState = rememberCuesState(player)
     val textCues = cuesState.cues.mapNotNull { cue -> cue.text?.toString() }
@@ -40,7 +41,7 @@ fun SubtitleCueOverlay(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .padding(horizontal = 24.dp, vertical = 32.dp),
+            .padding(start = 24.dp, end = 24.dp, top = 32.dp, bottom = bottomInset),
         contentAlignment = Alignment.BottomCenter,
     ) {
         Column(

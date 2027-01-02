@@ -26,6 +26,7 @@ class VideoPipController(
     private val onPipUiChanged: (inPip: Boolean, hideOverlays: Boolean, stashed: Boolean) -> Unit,
 ) : DefaultLifecycleObserver {
 
+    private var closed = false
     private val pipExecutor: ExecutorService = Executors.newSingleThreadExecutor()
     private val pipDelegate = VideoPlaybackPictureInPicture(activity, pipExecutor)
 
@@ -34,6 +35,7 @@ class VideoPipController(
             event: PictureInPictureDelegate.Event,
             config: Configuration?,
         ) {
+            if (closed) return
             when (event) {
                 PictureInPictureDelegate.Event.ENTER_ANIMATION_START ->
                     onPipUiChanged(false, true, false)
@@ -67,7 +69,8 @@ class VideoPipController(
         isPlaying: Boolean,
         actions: List<RemoteAction> = emptyList(),
     ) {
-        if (pipExecutor.isShutdown) return
+        check(android.os.Looper.myLooper() == android.os.Looper.getMainLooper())
+        if (closed) return
         pipDelegate
             .setAspectRatio(aspectRatio)
             .setActions(actions)
@@ -77,14 +80,20 @@ class VideoPipController(
     }
 
     fun setPlaybackActive(isPlaying: Boolean) {
-        if (pipExecutor.isShutdown) return
+        check(android.os.Looper.myLooper() == android.os.Looper.getMainLooper())
+        if (closed) return
         pipDelegate.setEnabled(isPlaying).commit()
     }
 
     override fun onDestroy(owner: LifecycleOwner) {
+        if (closed) return
+        closed = true
         owner.lifecycle.removeObserver(this)
         pipDelegate.removeOnPictureInPictureEventListener(eventListener)
-        pipDelegate.close()
-        pipExecutor.shutdown()
+        try {
+            pipDelegate.close()
+        } finally {
+            pipExecutor.shutdown()
+        }
     }
 }

@@ -61,7 +61,7 @@ fun AdaptiveVideoPlayer(
         alignment = Alignment.Center,
         keepContentOnReset = false,
         showControls = showControls,
-        subtitles = { SubtitleCueOverlay(player = player) },
+        subtitles = { SubtitleCueOverlay(player = player, bottomInset = if (showControls) 112.dp else 32.dp) },
         topControls = {
             PlayerDefaults.TopControls(
                 player = player,

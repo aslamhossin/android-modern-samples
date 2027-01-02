@@ -1,18 +1,22 @@
 package dev.aslamhossin.samples.mlkitspeech
 
 import android.media.AudioFormat
+import android.os.Build
 import android.os.ParcelFileDescriptor
+import android.system.ErrnoException
+import android.system.Os
+import android.system.OsConstants
 import com.google.mlkit.genai.common.audio.AudioSource
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.IOException
+import java.io.InterruptedIOException
 
 /**
  * Streams raw PCM audio into ML Kit genai-speech-recognition:1.0.0-beta1 via
@@ -20,9 +24,9 @@ import java.io.IOException
  *
  * Allocates the OS pipe only when collected (preventing 2-FD leaks on cold Flows)
  * and runs writer + collector concurrently. On collector exit or cancellation,
- * cancels the writer FIRST (flipping `isActive = false`), then closes [AudioSource]
- * so a blocked `out.write()` on a full 64 KB pipe unblocks without failing
- * `coroutineScope` with EPIPE.
+ * cancels the writer before releasing the source. Nonblocking writes check
+ * cancellation even if another process retains a reader. Sequence iteration
+ * must itself be nonblocking. Stop live capture independently.
  */
 class PfdStreamingSession(
     private val transcriber: OnDeviceTranscriber,
@@ -49,21 +53,20 @@ class PfdStreamingSession(
             runCatching { writeEnd.close() }
             throw error
         }
-        coroutineScope {
-            val writer = launch(Dispatchers.IO) {
-                writeChunkAndClose(writeEnd, pcmChunks)
-            }
-            try {
-                transcriber.transcribe(
-                    audioSource = source,
-                    enableWordTiming = true,
-                ).collect { send(it) }
-            } finally {
-                // Cancel first so expected EPIPE from closing readEnd is ignored cleanly.
-                writer.cancel()
-                runCatching { source.close() }
-                runCatching { writeEnd.close() }
-            }
+        val writer = launch(Dispatchers.IO) {
+            writeChunkAndClose(writeEnd, pcmChunks)
+        }
+        // The writer owns its descriptor, including cancellation before launch.
+        writer.invokeOnCompletion { runCatching { writeEnd.close() } }
+        try {
+            transcriber.transcribe(
+                audioSource = source,
+                enableWordTiming = true,
+            ).collect { send(it) }
+        } finally {
+            writer.cancel()
+            runCatching { source.close() }
+            runCatching { readEnd.close() }
         }
     }
 
@@ -71,21 +74,41 @@ class PfdStreamingSession(
         writeEnd: ParcelFileDescriptor,
         pcmChunks: Sequence<ByteArray>,
     ) = withContext(Dispatchers.IO) {
-        // createPipe() cannot propagate closeWithError() to the reader (only
-        // createReliablePipe() + reader-side checkError() can). AutoCloseOutputStream
-        // closes writeEnd on exit or failure; active-state check swallows expected
-        // EPIPE triggered by intentional cancellation.
-        try {
-            ParcelFileDescriptor.AutoCloseOutputStream(writeEnd).use { out ->
+        writeEnd.use {
+            val fd = it.fileDescriptor
+            try {
+                // Os.fcntlInt requires API 30+; on API 26-29, writes stay blocking until
+                // the reader closes or is released during teardown.
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    val flags = Os.fcntlInt(fd, OsConstants.F_GETFL, 0)
+                    Os.fcntlInt(fd, OsConstants.F_SETFL, flags or OsConstants.O_NONBLOCK)
+                }
                 for (chunk in pcmChunks) {
                     currentCoroutineContext().ensureActive()
-                    out.write(chunk)
+                    var offset = 0
+                    while (offset < chunk.size) {
+                        currentCoroutineContext().ensureActive()
+                        try {
+                            val written = Os.write(fd, chunk, offset, chunk.size - offset)
+                            if (written == 0) delay(5) else offset += written
+                        } catch (e: ErrnoException) {
+                            when (e.errno) {
+                                OsConstants.EAGAIN -> delay(5)
+                                OsConstants.EINTR -> continue
+                                // Reader closed first (e.g. after ErrorResponse/CompletedResponse).
+                                OsConstants.EPIPE -> return@withContext
+                                else -> throw e
+                            }
+                        }
+                    }
                 }
-                out.flush()
-            }
-        } catch (ioe: IOException) {
-            if (currentCoroutineContext().isActive) {
-                throw ioe
+            } catch (e: ErrnoException) {
+                currentCoroutineContext().ensureActive()
+                if (e.errno == OsConstants.EPIPE) return@withContext
+                throw IOException("PCM pipe write failed", e)
+            } catch (e: InterruptedIOException) {
+                currentCoroutineContext().ensureActive()
+                throw IOException("PCM pipe write failed", e)
             }
         }
     }
