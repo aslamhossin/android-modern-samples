@@ -14,3 +14,5 @@ Unified Jetpack Picture-in-Picture sample combining `VideoPlaybackPictureInPictu
 ```bash
 ./gradlew :samples:androidx-core-pip:assembleDebug :samples:androidx-core-pip:testDebugUnitTest
 ```
+
+Bind views and update playback on the main thread. The activity only reclaims a detached player once. Test failed entry before and after attachment, rotation, Quick Switch and dismissal. For private dynamic action receivers, use RECEIVER_NOT_EXPORTED and keep the receiver alive while the action remains usable.

@@ -19,3 +19,7 @@ Runnable, CI-compiled Android and Jetpack Compose reference implementations back
 ```bash
 ./gradlew :samples:androidx-web-compose:assembleDebug :samples:androidx-web-compose:testDebugUnitTest :samples:androidx-biometric-compose:assembleDebug :samples:androidx-biometric-compose:testDebugUnitTest :samples:androidx-adaptive-compose:assembleDebug :samples:androidx-adaptive-compose:testDebugUnitTest :samples:okhttp-httpengine:assembleDebug :samples:okhttp-httpengine:testDebugUnitTest :samples:media3-ui-compose:assembleDebug :samples:media3-ui-compose:testDebugUnitTest :samples:androidx-core-pip:assembleDebug :samples:androidx-core-pip:testDebugUnitTest :samples:mlkit-genai-speech:assembleDebug :samples:mlkit-genai-speech:testDebugUnitTest
 ```
+
+## Agent storage regression test
+
+[Run the standalone Kotlin file-store checks](samples/mlkit-agent-storage) for session ID collisions, concurrent access and failed cleanup. This example runs independently of the Android Gradle modules.

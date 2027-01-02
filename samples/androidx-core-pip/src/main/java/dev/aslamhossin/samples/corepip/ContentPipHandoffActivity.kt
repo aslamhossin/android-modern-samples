@@ -18,6 +18,14 @@ abstract class ContentPipHandoffActivity : ComponentActivity() {
 
     private var contentPipToken: ContentPipToken? = null
 
+    private var detached = false
+
+    private fun reclaim(pause: Boolean) {
+        if (!detached) return
+        detached = false
+        reclaimPlayerToHost(pause)
+    }
+
     protected abstract fun isEligibleForPip(): Boolean
     protected abstract fun detachPlayerFromHost(): Boolean
     protected abstract fun attachPlayerToProxyActivity(pipActivity: ComponentActivity)
@@ -28,28 +36,31 @@ abstract class ContentPipHandoffActivity : ComponentActivity() {
 
         contentPipToken = enablePipOnAppSwitch(
             object : ContentPipCallback {
-                override fun onInit(): Boolean = isEligibleForPip()
+                override fun onInit(): Boolean = !detached && !isFinishing && !isDestroyed &&
+                    !isInPictureInPictureMode && isEligibleForPip()
 
-                override fun onPrepare(): Boolean = detachPlayerFromHost()
+                override fun onPrepare(): Boolean =
+                    onInit() && detachPlayerFromHost().also { detached = it }
 
                 override fun onAttach(pipActivity: ComponentActivity) {
+                    if (!detached || isDestroyed) return
                     attachPlayerToProxyActivity(pipActivity)
                 }
 
                 override fun onFinish(reason: ContentPipCallback.FinishReason) {
                     when (reason) {
                         ContentPipCallback.FinishReason.DISMISSED ->
-                            reclaimPlayerToHost(shouldPausePlayback = true)
+                            reclaim(pause = true)
                         ContentPipCallback.FinishReason.RESTORED ->
-                            reclaimPlayerToHost(shouldPausePlayback = false)
+                            reclaim(pause = false)
                         else ->
-                            reclaimPlayerToHost(shouldPausePlayback = true)
+                            reclaim(pause = true)
                     }
                 }
 
                 override fun onError(throwable: Throwable) {
-                    // onAttach already ran before onError; reclaim content safely.
-                    reclaimPlayerToHost(shouldPausePlayback = true)
+                    // Entry can fail before or after attachment.
+                    reclaim(pause = true)
                 }
             },
         )
@@ -58,6 +69,7 @@ abstract class ContentPipHandoffActivity : ComponentActivity() {
     override fun onDestroy() {
         contentPipToken?.let(::disablePipOnAppSwitch)
         contentPipToken = null
+        reclaim(pause = true)
         super.onDestroy()
     }
 }

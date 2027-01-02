@@ -14,3 +14,5 @@ Compose video player sample using Media3 1.12.0's animated `Player` control slot
 ```bash
 ./gradlew :samples:media3-ui-compose:assembleDebug :samples:media3-ui-compose:testDebugUnitTest
 ```
+
+The text-only caption example raises the bottom inset while controls are visible. The example values are illustrative. Measure your actual controls and window insets, and test large fonts, bitmap captions, protected playback and HDR on supported hardware.
