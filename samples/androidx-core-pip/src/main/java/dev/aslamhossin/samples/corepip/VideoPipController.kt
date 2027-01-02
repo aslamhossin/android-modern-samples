@@ -9,6 +9,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.pip.PictureInPictureDelegate
 import androidx.core.pip.VideoPlaybackPictureInPicture
 import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
@@ -44,8 +45,10 @@ class VideoPipController(
                     onPipUiChanged(true, true, true)
                 PictureInPictureDelegate.Event.UNSTASHED ->
                     onPipUiChanged(true, true, false)
-                PictureInPictureDelegate.Event.EXITED ->
-                    onPipUiChanged(false, false, false)
+                PictureInPictureDelegate.Event.EXITED -> {
+                    val isVisible = activity.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+                    onPipUiChanged(false, !isVisible, false)
+                }
             }
         }
     }
@@ -64,6 +67,7 @@ class VideoPipController(
         isPlaying: Boolean,
         actions: List<RemoteAction> = emptyList(),
     ) {
+        if (pipExecutor.isShutdown) return
         pipDelegate
             .setAspectRatio(aspectRatio)
             .setActions(actions)
@@ -73,10 +77,12 @@ class VideoPipController(
     }
 
     fun setPlaybackActive(isPlaying: Boolean) {
+        if (pipExecutor.isShutdown) return
         pipDelegate.setEnabled(isPlaying).commit()
     }
 
     override fun onDestroy(owner: LifecycleOwner) {
+        owner.lifecycle.removeObserver(this)
         pipDelegate.removeOnPictureInPictureEventListener(eventListener)
         pipDelegate.close()
         pipExecutor.shutdown()

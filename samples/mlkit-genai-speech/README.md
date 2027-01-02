@@ -2,7 +2,7 @@
 
 **Verdict:** 🟡 **Beta** (`com.google.mlkit:genai-speech-recognition:1.0.0-beta1`, Dec 8, 2026)
 
-On-device streaming speech recognition sample covering `checkStatus()` -> `download()` -> `warmup()` -> `startRecognition()`, `WordTiming`, and `ParcelFileDescriptor` streaming via `AudioSource.Mode.STREAMING` with proper `closeWithError` and `.onCompletion { source.close() }` cleanup.
+On-device streaming speech recognition sample covering `checkStatus()` -> `download()` -> `warmup()` -> `startRecognition()`, `WordTiming` (coerced safely to `STREAMING` only), and cold `channelFlow` `ParcelFileDescriptor` streaming via `AudioSource.Mode.STREAMING` that closes `AudioSource` before cancelling the writer to prevent 64 KB pipe deadlocks.
 
 ## APIs Verified
 - `SpeechRecognition.getClient`, `speechRecognizerOptions`, `speechRecognizerRequest`

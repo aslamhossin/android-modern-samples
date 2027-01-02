@@ -11,6 +11,7 @@ import com.google.mlkit.genai.speechrecognition.SpeechRecognizerResponse
 import com.google.mlkit.genai.speechrecognition.speechRecognizerOptions
 import com.google.mlkit.genai.speechrecognition.speechRecognizerRequest
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
 import java.io.Closeable
 import java.util.Locale
@@ -64,7 +65,12 @@ class OnDeviceTranscriber(
                     when (status) {
                         is DownloadStatus.DownloadStarted -> totalBytes = status.bytesToDownload
                         is DownloadStatus.DownloadProgress ->
-                            onProgress(status.totalBytesDownloaded, totalBytes)
+                            // Note: totalBytes stays 0L if attached mid-transfer under DOWNLOADING.
+                            if (totalBytes > 0L) {
+                                onProgress(status.totalBytesDownloaded, totalBytes)
+                            } else {
+                                onProgress(status.totalBytesDownloaded, -1L)
+                            }
                         DownloadStatus.DownloadCompleted -> completed = true
                         is DownloadStatus.DownloadFailed -> throw status.e
                     }
@@ -80,10 +86,12 @@ class OnDeviceTranscriber(
         audioSource: AudioSource,
         enableWordTiming: Boolean = true,
     ): Flow<TranscriptEvent> {
+        // SDK throws IllegalArgumentException if enableWordTiming=true with ONE_SHOT (incl. fromFile/fromUri).
+        val allowWordTiming = enableWordTiming && audioSource.mode == AudioSource.Mode.STREAMING
         val request = speechRecognizerRequest {
             this.audioSource = audioSource
             recognitionOptions {
-                this.enableWordTiming = enableWordTiming
+                this.enableWordTiming = allowWordTiming
             }
         }
         return recognizer.startRecognition(request).map { response ->
@@ -98,6 +106,12 @@ class OnDeviceTranscriber(
                     TranscriptEvent.Completed
                 is SpeechRecognizerResponse.ErrorResponse ->
                     TranscriptEvent.Failed(response.e)
+            }
+        }.catch { error ->
+            if (error is GenAiException) {
+                emit(TranscriptEvent.Failed(error))
+            } else {
+                throw error
             }
         }
     }
