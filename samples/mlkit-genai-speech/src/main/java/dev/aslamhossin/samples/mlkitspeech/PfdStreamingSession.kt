@@ -9,8 +9,10 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.IOException
 
 /**
  * Streams raw PCM audio into ML Kit genai-speech-recognition:1.0.0-beta1 via
@@ -18,8 +20,9 @@ import kotlinx.coroutines.withContext
  *
  * Allocates the OS pipe only when collected (preventing 2-FD leaks on cold Flows)
  * and runs writer + collector concurrently. On collector exit or cancellation,
- * closes [AudioSource] BEFORE cancelling the writer so a blocked `out.write()`
- * on a full 64 KB pipe unblocks immediately instead of deadlocking.
+ * cancels the writer FIRST (flipping `isActive = false`), then closes [AudioSource]
+ * so a blocked `out.write()` on a full 64 KB pipe unblocks without failing
+ * `coroutineScope` with EPIPE.
  */
 class PfdStreamingSession(
     private val transcriber: OnDeviceTranscriber,
@@ -35,11 +38,17 @@ class PfdStreamingSession(
         val pipe = ParcelFileDescriptor.createPipe()
         val readEnd = pipe[0]
         val writeEnd = pipe[1]
-        val source = AudioSource.fromPfd(
-            readEnd,
-            AudioSource.Mode.STREAMING,
-            audioFormat,
-        )
+        val source = try {
+            AudioSource.fromPfd(
+                readEnd,
+                AudioSource.Mode.STREAMING,
+                audioFormat,
+            )
+        } catch (error: Throwable) {
+            runCatching { readEnd.close() }
+            runCatching { writeEnd.close() }
+            throw error
+        }
         coroutineScope {
             val writer = launch(Dispatchers.IO) {
                 writeChunkAndClose(writeEnd, pcmChunks)
@@ -50,9 +59,10 @@ class PfdStreamingSession(
                     enableWordTiming = true,
                 ).collect { send(it) }
             } finally {
-                // Close read end first so any blocked write() on a full 64 KB pipe unblocks.
-                runCatching { source.close() }
+                // Cancel first so expected EPIPE from closing readEnd is ignored cleanly.
                 writer.cancel()
+                runCatching { source.close() }
+                runCatching { writeEnd.close() }
             }
         }
     }
@@ -63,14 +73,20 @@ class PfdStreamingSession(
     ) = withContext(Dispatchers.IO) {
         // createPipe() cannot propagate closeWithError() to the reader (only
         // createReliablePipe() + reader-side checkError() can). AutoCloseOutputStream
-        // closes writeEnd on exit or failure while structured concurrency propagates
-        // any producer exception directly to the enclosing stream() collector.
-        ParcelFileDescriptor.AutoCloseOutputStream(writeEnd).use { out ->
-            for (chunk in pcmChunks) {
-                currentCoroutineContext().ensureActive()
-                out.write(chunk)
+        // closes writeEnd on exit or failure; active-state check swallows expected
+        // EPIPE triggered by intentional cancellation.
+        try {
+            ParcelFileDescriptor.AutoCloseOutputStream(writeEnd).use { out ->
+                for (chunk in pcmChunks) {
+                    currentCoroutineContext().ensureActive()
+                    out.write(chunk)
+                }
+                out.flush()
             }
-            out.flush()
+        } catch (ioe: IOException) {
+            if (currentCoroutineContext().isActive) {
+                throw ioe
+            }
         }
     }
 }
