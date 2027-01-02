@@ -1,20 +1,22 @@
 package dev.aslamhossin.samples.mlkitspeech
 
 import android.media.AudioFormat
+import android.os.Build
 import android.os.ParcelFileDescriptor
+import android.system.ErrnoException
+import android.system.Os
+import android.system.OsConstants
 import com.google.mlkit.genai.common.audio.AudioSource
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
-import android.system.Os
-import android.system.OsConstants
-import android.system.ErrnoException
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.IOException
+import java.io.InterruptedIOException
 
 /**
  * Streams raw PCM audio into ML Kit genai-speech-recognition:1.0.0-beta1 via
@@ -75,8 +77,12 @@ class PfdStreamingSession(
         writeEnd.use {
             val fd = it.fileDescriptor
             try {
-                val flags = Os.fcntlInt(fd, OsConstants.F_GETFL, 0)
-                Os.fcntlInt(fd, OsConstants.F_SETFL, flags or OsConstants.O_NONBLOCK)
+                // Os.fcntlInt requires API 30+; on API 26-29, writes stay blocking until
+                // the reader closes or is released during teardown.
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    val flags = Os.fcntlInt(fd, OsConstants.F_GETFL, 0)
+                    Os.fcntlInt(fd, OsConstants.F_SETFL, flags or OsConstants.O_NONBLOCK)
+                }
                 for (chunk in pcmChunks) {
                     currentCoroutineContext().ensureActive()
                     var offset = 0
@@ -89,12 +95,18 @@ class PfdStreamingSession(
                             when (e.errno) {
                                 OsConstants.EAGAIN -> delay(5)
                                 OsConstants.EINTR -> continue
+                                // Reader closed first (e.g. after ErrorResponse/CompletedResponse).
+                                OsConstants.EPIPE -> return@withContext
                                 else -> throw e
                             }
                         }
                     }
                 }
             } catch (e: ErrnoException) {
+                currentCoroutineContext().ensureActive()
+                if (e.errno == OsConstants.EPIPE) return@withContext
+                throw IOException("PCM pipe write failed", e)
+            } catch (e: InterruptedIOException) {
                 currentCoroutineContext().ensureActive()
                 throw IOException("PCM pipe write failed", e)
             }

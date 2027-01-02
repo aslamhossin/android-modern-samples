@@ -39,4 +39,6 @@ jobs:
           :samples:androidx-core-pip:testDebugUnitTest
           :samples:mlkit-genai-speech:assembleDebug
           :samples:mlkit-genai-speech:testDebugUnitTest
+          :samples:mlkit-genai-speech:lintDebug
+          :samples:mlkit-agent-storage:test
           --no-daemon
